@@ -3,6 +3,7 @@
 
 Usage:
     python todo.py add "buy milk"
+    python todo.py add "pay rent" --priority high
     python todo.py list [--all]
     python todo.py done 2
     python todo.py undone 2
@@ -20,6 +21,8 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PATH = Path(os.environ.get("TODO_FILE", str(Path.home() / ".todo.json")))
+PRIORITIES = ("low", "medium", "high")
+DEFAULT_PRIORITY = "medium"
 
 
 class TodoError(Exception):
@@ -44,7 +47,14 @@ def load_todos(path: str | os.PathLike[str] | None = None) -> list[dict[str, Any
     for item in data:
         if not isinstance(item, dict) or "text" not in item:
             raise TodoError(f"{file} contains an invalid todo entry: {item!r}")
-    return [{"text": str(item["text"]), "done": bool(item.get("done", False))} for item in data]
+    return [
+        {
+            "text": str(item["text"]),
+            "done": bool(item.get("done", False)),
+            "priority": item.get("priority", DEFAULT_PRIORITY),
+        }
+        for item in data
+    ]
 
 
 def save_todos(todos: list[dict[str, Any]], path: str | os.PathLike[str] | None = None) -> None:
@@ -57,13 +67,19 @@ def save_todos(todos: list[dict[str, Any]], path: str | os.PathLike[str] | None 
         raise TodoError(f"cannot write {file}: {exc}") from exc
 
 
-def add_todo(text: str, path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
+def add_todo(
+    text: str,
+    path: str | os.PathLike[str] | None = None,
+    priority: str = DEFAULT_PRIORITY,
+) -> dict[str, Any]:
     """Append a new todo and return it."""
     text = text.strip()
     if not text:
         raise TodoError("todo text cannot be empty")
+    if priority not in PRIORITIES:
+        raise TodoError(f"priority must be one of {', '.join(PRIORITIES)}")
     todos = load_todos(path)
-    item = {"text": text, "done": False}
+    item = {"text": text, "done": False, "priority": priority}
     todos.append(item)
     save_todos(todos, path)
     return item
@@ -107,7 +123,8 @@ def format_list(todos: list[dict[str, Any]], show_all: bool = False) -> str:
         if item["done"] and not show_all:
             continue
         box = "[x]" if item["done"] else "[ ]"
-        lines.append(f"{i:>3}. {box} {item['text']}")
+        priority = item.get("priority", DEFAULT_PRIORITY)
+        lines.append(f"{i:>3}. {box} [{priority}] {item['text']}")
     if not lines:
         return "Nothing to do." if not todos else "Nothing left to do."
     pending = sum(1 for item in todos if not item["done"])
@@ -122,6 +139,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     add = sub.add_parser("add", help="add a todo")
     add.add_argument("text", nargs="+", help="text of the todo")
+    add.add_argument(
+        "-p",
+        "--priority",
+        choices=PRIORITIES,
+        default=DEFAULT_PRIORITY,
+        help="priority of the todo (default: medium)",
+    )
 
     listing = sub.add_parser("list", help="list todos")
     listing.add_argument("--all", action="store_true", help="include completed todos")
@@ -140,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     path = args.file
     try:
         if args.command == "add":
-            item = add_todo(" ".join(args.text), path)
+            item = add_todo(" ".join(args.text), path, priority=args.priority)
             print(f"Added: {item['text']}")
         elif args.command == "list":
             print(format_list(load_todos(path), show_all=args.all))
