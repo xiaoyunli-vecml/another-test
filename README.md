@@ -1,4 +1,4 @@
-# todo
+# Todo CLI：简洁的待办工具
 
 一个用 Python 标准库写的命令行待办小程序，数据存在 JSON 文件里（默认 `~/.todo.json`，可用 `--file` 或环境变量 `TODO_FILE` 指定）。
 
