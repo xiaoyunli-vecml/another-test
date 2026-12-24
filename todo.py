@@ -120,8 +120,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--file", help="path to the JSON file (default: $TODO_FILE or ~/.todo.json)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    add = sub.add_parser("add", help="add a todo")
-    add.add_argument("text", nargs="+", help="text of the todo")
+    add = sub.add_parser("add", help="add a new todo item")
+    add.add_argument("text", nargs="+", help="what the todo is about")
 
     listing = sub.add_parser("list", help="list todos")
     listing.add_argument("--all", action="store_true", help="include completed todos")
