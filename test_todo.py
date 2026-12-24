@@ -26,7 +26,10 @@ class TodoStorageTests(unittest.TestCase):
         todo.add_todo("walk dog", self.path)
         self.assertEqual(
             todo.load_todos(self.path),
-            [{"text": "buy milk", "done": False}, {"text": "walk dog", "done": False}],
+            [
+                {"text": "buy milk", "done": False, "priority": "medium"},
+                {"text": "walk dog", "done": False, "priority": "medium"},
+            ],
         )
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))[0]["text"], "buy milk")
 
@@ -87,12 +90,12 @@ class TodoStorageTests(unittest.TestCase):
         todos = todo.load_todos(self.path)
 
         pending = todo.format_list(todos)
-        self.assertIn("[ ] open", pending)
+        self.assertIn("[ ] [medium] open", pending)
         self.assertNotIn("closed", pending)
         self.assertIn("2 item(s), 1 pending.", pending)
 
         everything = todo.format_list(todos, show_all=True)
-        self.assertIn("[x] closed", everything)
+        self.assertIn("[x] [medium] closed", everything)
 
     def test_format_list_empty(self) -> None:
         self.assertEqual(todo.format_list([]), "Nothing to do.")
@@ -119,7 +122,7 @@ class TodoCliTests(unittest.TestCase):
 
         code, out, _ = self.run_cli("list")
         self.assertEqual(code, 0)
-        self.assertIn("1. [ ] buy milk", out)
+        self.assertIn("1. [ ] [medium] buy milk", out)
 
     def test_done_filter_and_undone(self) -> None:
         self.run_cli("add", "one")
@@ -129,11 +132,11 @@ class TodoCliTests(unittest.TestCase):
         code, out, _ = self.run_cli("list")
         self.assertNotIn("one", out)
         code, out, _ = self.run_cli("list", "--all")
-        self.assertIn("[x] one", out)
+        self.assertIn("[x] [medium] one", out)
 
         self.run_cli("undone", "1")
         code, out, _ = self.run_cli("list")
-        self.assertIn("[ ] one", out)
+        self.assertIn("[ ] [medium] one", out)
 
     def test_remove_and_clear(self) -> None:
         self.run_cli("add", "a")
@@ -158,6 +161,19 @@ class TodoCliTests(unittest.TestCase):
         code, _, err = self.run_cli("add", "   ")
         self.assertEqual(code, 1)
         self.assertIn("cannot be empty", err)
+
+    def test_priority_option(self) -> None:
+        code, out, _ = self.run_cli("add", "pay rent", "--priority", "high")
+        self.assertEqual(code, 0)
+        code, out, _ = self.run_cli("list")
+        self.assertIn("[high] pay rent", out)
+
+    def test_priority_invalid(self) -> None:
+        err = io.StringIO()
+        with self.assertRaises(SystemExit) as ctx, redirect_stderr(err):
+            todo.main(["--file", self.path, "add", "x", "--priority", "urgent"])
+        self.assertNotEqual(ctx.exception.code, 0)
+        self.assertIn("priority", err.getvalue())
 
 
 if __name__ == "__main__":
